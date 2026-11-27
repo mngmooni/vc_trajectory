@@ -8,8 +8,9 @@ import pandas as pd
 from . import paths
 from .configs import ALL_SETUPS, EvaluationSetup, FeatureOptions
 from .data_preparation import (build_big_exit_dates_all_companies, build_companies_and_events,
-                               build_investor_participations, load_raw_tables)
-from .features import InvestorTrackRecord, build_snapshot_samples
+                               build_investor_participations, exit_dates_from_events,
+                               build_people_links, load_raw_tables)
+from .features import FounderTrackRecord, InvestorTrackRecord, build_snapshot_samples
 
 
 def run_data_preparation(raw_data_dir: Path = None, output_dir: Path = None,
@@ -24,13 +25,17 @@ def run_data_preparation(raw_data_dir: Path = None, output_dir: Path = None,
                                                                     recovered_ipo_dates=recovered_ipo_dates)
     big_exit_dates = build_big_exit_dates_all_companies(raw_tables, recovered_ipo_dates)
     track_record = InvestorTrackRecord(build_investor_participations(raw_tables), big_exit_dates)
+    founder_links, person_company_links = build_people_links(raw_tables)
+    founder_record = FounderTrackRecord(founder_links, person_company_links,
+                                        exit_dates_from_events(events))
 
     companies.reset_index().to_parquet(output_dir / "companies.parquet")
     events.to_parquet(output_dir / "events.parquet")
 
     for setup in ALL_SETUPS:
         for split in ["train", "test"]:
-            samples, future_events = build_snapshot_samples(setup, companies, events, track_record, options, split)
+            samples, future_events = build_snapshot_samples(setup, companies, events, track_record,
+                                                                   founder_record, options, split)
             samples.to_parquet(output_dir / f"{setup.name}_{split}_samples.parquet")
             future_events.to_parquet(output_dir / f"{setup.name}_{split}_future_events.parquet")
             preparation_log[f"{setup.name}_{split}"] = summarize_samples(samples)
@@ -52,6 +57,9 @@ def summarize_samples(samples: pd.DataFrame) -> Dict:
         any_exit=int(samples.any_exit.sum()),
         closed=int(samples.closed.sum()),
         undisclosed_acquisition=int(samples.undisclosed_acquisition.sum()),
+        founder_prior_exit=int(samples.founder_prior_exit.sum()),
+        big_exit_rate_with_founder_prior_exit=float(samples.loc[samples.founder_prior_exit == 1, "big_exit_lower"].mean()),
+        big_exit_rate_without=float(samples.loc[samples.founder_prior_exit == 0, "big_exit_lower"].mean()),
     )
 
 

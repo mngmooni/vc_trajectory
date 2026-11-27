@@ -81,7 +81,7 @@ def run_classifier_baselines(train_samples: pd.DataFrame, test_samples: pd.DataF
     split = company_level_split(train_samples, validation_fraction, seed)
     preprocessor = FeaturePreprocessor(options).fit(train_samples[split == "train"])
     test_features = preprocessor.transform(test_samples)
-    suffix = "" if options.include_industry_and_state else "_no_industry_state"
+    suffix = options.method_suffix
 
     scores, settings = {}, {}
     for label_policy in LABEL_POLICIES:

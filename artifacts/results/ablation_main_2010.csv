@@ -1,6 +1,8 @@
 method,label,auroc,auprc,auprc 95% CI,big@100,big@200,big@200 95% CI,any@200,big@200 upper bound
-ar_no_latent_no_industry_state,no latent z (autoregressive),0.8158517033633372,0.12569677899133863,"[0.0937, 0.175]",23.0,30.0,"[21, 42]",64.0,58.0
-cvae,with industry/state,0.7836035414510751,0.08764341970805252,"[0.066, 0.122]",14.0,23.0,"[15, 33]",52.0,47.0
-cvae_complete_windows_only_no_industry_state,complete windows only (no censoring),0.7978136030424718,0.107150035594643,"[0.0778, 0.148]",14.0,25.0,"[16, 35]",67.0,60.0
-cvae_no_industry_state,main CVAE,0.8158733981138584,0.11891363794978049,"[0.0899, 0.167]",20.0,30.0,"[20, 40]",68.0,62.0
-cvae_single_component_no_industry_state,single mixture component,0.7999288412182903,0.1241598940039077,"[0.0878, 0.176]",18.0,29.0,"[20, 39]",63.0,56.0
+ar_no_latent,no latent z (autoregressive),0.8013465931648519,0.1121813545855089,"[0.0813, 0.162]",20.0,29.0,"[18, 38]",63.0,56.0
+cvae,main CVAE,0.7802256687949217,0.08020509106791184,"[0.0629, 0.106]",12.0,20.0,"[12, 29]",57.0,51.0
+cvae_complete_windows_only,complete windows only (no censoring),0.7865594512095909,0.08485237247668612,"[0.0665, 0.115]",12.0,24.0,"[16, 34]",58.0,47.0
+cvae_low_free_bits,free bits 0.05 instead of 0.25,0.8018857077153042,0.10312735898051302,"[0.0773, 0.148]",17.0,28.0,"[18, 38]",60.0,52.0
+cvae_no_decoder_dropout,no decoder input dropout,0.7985512245601932,0.10501421215625577,"[0.0764, 0.146]",16.0,29.0,"[20, 40]",65.0,58.0
+cvae_no_founder_history,without founder history,0.7967755092300316,0.09328826753092331,"[0.072, 0.128]",15.0,26.0,"[17, 36]",63.0,58.0
+cvae_standard_prior,"N(0, I) prior instead of p(z | condition)",0.8084483697479721,0.122638095999888,"[0.0875, 0.178]",16.0,30.0,"[20, 41]",60.0,52.0

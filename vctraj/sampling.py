@@ -21,10 +21,7 @@ INDEX_TO_TOKEN = {index: token for token, index in TOKEN_TO_INDEX.items()}
 
 def _initial_state(model: TrajectoryCVAE, condition: torch.Tensor, number_of_latent_draws: Optional[int] = None):
     condition_hidden = model.condition_encoder(condition)
-    if model.config.use_latent:
-        latent = torch.randn(condition.shape[0], model.config.latent_dim, device=condition.device)
-    else:
-        latent = torch.zeros(condition.shape[0], model.config.latent_dim, device=condition.device)
+    latent = model.sample_prior(condition_hidden)        # N(0, I) or p(z | condition); zeros without z
     hidden = model.initial_decoder_state(condition_hidden, latent)
     return condition_hidden, hidden, model.start_embedding(condition.shape[0], condition.device)
 

@@ -6,6 +6,11 @@ Path likelihood for one snapshot (events e_1..e_n inside the observation window)
   + [no terminal event] log S(time left until the window ends)
 f is a log-normal mixture over the gap in months, S = 1 - CDF. With use_latent=False the
 same decoder runs with z fixed to 0 (an autoregressive model without a latent variable).
+
+Prior: N(0, I), or with conditional_prior=True a learned p(z | condition) as in the standard
+CVAE (Sohn et al., 2015), so z can carry company-specific information at prediction time.
+Decoder input dropout (Bowman et al., 2016) hides some previous events from the decoder while
+training, so the decoder has to rely on z for what the history no longer tells it.
 """
 import math
 from typing import Dict
@@ -63,6 +68,9 @@ class TrajectoryCVAE(nn.Module):
         self.posterior_gru = nn.GRU(embedding, hidden, batch_first=True)
         self.posterior_head = nn.Sequential(nn.Linear(2 * hidden + 2, hidden), nn.ReLU(), nn.Linear(hidden, 2 * latent))
 
+        if config.conditional_prior:
+            self.prior_head = nn.Sequential(nn.Linear(hidden, hidden), nn.ReLU(), nn.Linear(hidden, 2 * latent))
+
         self.decoder_initial = nn.Linear(hidden + latent, hidden)
         self.decoder_gru = nn.GRU(embedding + hidden, hidden, batch_first=True)
         self.gap_head = nn.Linear(hidden, 3 * components)
@@ -95,6 +103,29 @@ class TrajectoryCVAE(nn.Module):
         censor_features = torch.stack([torch.log1p(batch["censor_remaining_months"]), batch["ends_with_terminal"]], dim=-1)
         mean, log_variance = self.posterior_head(torch.cat([condition_hidden, summary, censor_features], dim=-1)).chunk(2, dim=-1)
         return mean, log_variance.clamp(-8.0, 8.0)
+
+    def prior_parameters(self, condition_hidden):
+        """Mean and log-variance of p(z | condition); zeros for the N(0, I) prior."""
+        if self.config.conditional_prior:
+            mean, log_variance = self.prior_head(condition_hidden).chunk(2, dim=-1)
+            return mean, log_variance.clamp(-8.0, 8.0)
+        zeros = torch.zeros(condition_hidden.shape[0], self.config.latent_dim, device=condition_hidden.device)
+        return zeros, zeros
+
+    def sample_prior(self, condition_hidden):
+        if not self.config.use_latent:
+            return torch.zeros(condition_hidden.shape[0], self.config.latent_dim, device=condition_hidden.device)
+        return self.sample_latent(*self.prior_parameters(condition_hidden))
+
+    def drop_decoder_inputs(self, sequence_embeddings):
+        """While training, replace each previous-event input (not the start token) by zeros with
+        probability decoder_input_dropout."""
+        rate = self.config.decoder_input_dropout
+        if not (self.training and rate > 0):
+            return sequence_embeddings
+        keep = (torch.rand(sequence_embeddings.shape[:2], device=sequence_embeddings.device) >= rate).float()
+        keep[:, 0] = 1.0
+        return sequence_embeddings * keep.unsqueeze(-1)
 
     def initial_decoder_state(self, condition_hidden, latent):
         return torch.tanh(self.decoder_initial(torch.cat([condition_hidden, latent], dim=-1))).unsqueeze(0)
@@ -168,7 +199,8 @@ class TrajectoryCVAE(nn.Module):
             return sum(self.reconstruction_terms(batch, condition_hidden, sequence_embeddings, latent).values())
         mean, log_variance = self.encode_posterior(condition_hidden, sequence_embeddings, batch)
         posterior = torch.distributions.Normal(mean, torch.exp(0.5 * log_variance))
-        prior = torch.distributions.Normal(torch.zeros_like(mean), torch.ones_like(mean))
+        prior_mean, prior_log_variance = self.prior_parameters(condition_hidden)
+        prior = torch.distributions.Normal(prior_mean, torch.exp(0.5 * prior_log_variance))
         log_weights = []
         for _ in range(number_of_samples):
             latent = posterior.sample()
@@ -182,14 +214,18 @@ class TrajectoryCVAE(nn.Module):
         if self.config.use_latent:
             mean, log_variance = self.encode_posterior(condition_hidden, sequence_embeddings, batch)
             latent = self.sample_latent(mean, log_variance)
-            kl_per_dim = 0.5 * (mean ** 2 + log_variance.exp() - 1.0 - log_variance)       # (batch, latent)
+            prior_mean, prior_log_variance = self.prior_parameters(condition_hidden)
+            # KL( q(z | path, condition) || p(z | condition) ) per dimension, (batch, latent)
+            kl_per_dim = 0.5 * (prior_log_variance - log_variance
+                                + (log_variance.exp() + (mean - prior_mean) ** 2) / prior_log_variance.exp() - 1.0)
             kl_for_report = kl_per_dim.sum(-1).mean()
             kl_for_loss = torch.clamp(kl_per_dim.mean(0), min=free_bits_per_dim).sum() if free_bits_per_dim > 0 else kl_for_report
         else:
             latent = torch.zeros(condition_hidden.shape[0], self.config.latent_dim, device=condition_hidden.device)
             kl_for_report = kl_for_loss = torch.zeros((), device=condition_hidden.device)
 
-        terms = self.reconstruction_terms(batch, condition_hidden, sequence_embeddings, latent)
+        # the posterior saw the full path; the decoder may see it with some inputs dropped
+        terms = self.reconstruction_terms(batch, condition_hidden, self.drop_decoder_inputs(sequence_embeddings), latent)
         reconstruction = sum(terms.values())                                              # (batch,)
         loss = -reconstruction.mean() + kl_weight * kl_for_loss
         report = {name: value.mean().item() for name, value in terms.items()}

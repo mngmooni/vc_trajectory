@@ -106,7 +106,7 @@ def run_hazard_baseline(setup: EvaluationSetup, train_samples: pd.DataFrame, tra
 
     test_probabilities = predict_big_exit_probability(best_model, preprocessor.transform(test_samples),
                                                       number_of_quarters)
-    suffix = "" if options.include_industry_and_state else "_no_industry_state"
+    suffix = options.method_suffix
     settings = dict(C=best_strength, validation_auprc=best_score, person_period_rows=int(len(outcomes)),
                     outcome_counts={int(k): int(v) for k, v in zip(*np.unique(outcomes, return_counts=True))})
     scores = {f"hazard_competing_risks{suffix}": test_probabilities["big_exit"]}

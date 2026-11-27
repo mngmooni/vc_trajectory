@@ -114,7 +114,8 @@ def prepare_training_data(train_samples: pd.DataFrame, train_future_events: pd.D
         is_train &= train_samples.window_complete == 1
     is_validation = split == "validation"
 
-    options = FeatureOptions(include_industry_and_state=config.include_industry_and_state)
+    options = FeatureOptions(include_industry_and_state=config.include_industry_and_state,
+                             include_founder_history=config.include_founder_history)
     preprocessor = FeaturePreprocessor(options).fit(train_samples[split == "train"])
     train_part, validation_part = train_samples[is_train], train_samples[is_validation]
     amount_normalizer = fit_amount_normalizer(

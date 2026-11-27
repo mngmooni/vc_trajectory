@@ -150,3 +150,20 @@ def real_path_summary(test_samples: pd.DataFrame, test_future_events: pd.DataFra
             round_log_amounts=future[future.token.isin(FUNDING_TOKENS)].log_amount.dropna().tolist(),
         ))
     return pd.DataFrame(rows)
+
+
+def save_seed_ensemble(setup_name: str, test_samples: pd.DataFrame, seed_method_names, ensemble_method_name: str,
+                       scores_dir: Path = None) -> Optional[Path]:
+    """Averages every probability column over the seed score files (a mixture of the trained models)
+    and saves it as one more method. Skips if any seed is missing."""
+    scores_dir = Path(scores_dir or paths.SCORES_DIR) / setup_name
+    files = [scores_dir / f"{name}.csv" for name in seed_method_names]
+    if not all(file.exists() for file in files):
+        print("ensemble skipped (missing seeds):", ensemble_method_name)
+        return None
+    tables = [pd.read_csv(file).set_index("sample_id").reindex(test_samples.sample_id) for file in files]
+    probability_columns = [column for column in tables[0].columns if column.endswith("_score")]
+    averaged = sum(table[probability_columns] for table in tables) / len(tables)
+    extra_columns = {column: averaged[column].to_numpy() for column in probability_columns if column != "big_exit_score"}
+    return save_scores(setup_name, ensemble_method_name, test_samples, averaged.big_exit_score.to_numpy(),
+                       extra_columns, scores_dir=scores_dir.parent)

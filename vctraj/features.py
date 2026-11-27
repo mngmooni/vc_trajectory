@@ -20,7 +20,12 @@ HISTORY_FEATURE_COLUMNS = (
     + ["months_between_last_two_rounds", "last_round_growth_log10", "rounds_in_last_24_months"]
     + ["investor_score_max", "investor_score_mean", "has_top_investor", "number_of_investors"]
 )
+FOUNDER_FEATURE_COLUMNS = ["founder_prior_exit", "founder_prior_big_exit"]
 STATIC_COLUMNS = ["category_code", "state_code"]
+
+
+def numeric_feature_columns(options: FeatureOptions) -> List[str]:
+    return HISTORY_FEATURE_COLUMNS + (FOUNDER_FEATURE_COLUMNS if options.include_founder_history else [])
 
 
 def months_between(later: pd.Timestamp, earlier: pd.Timestamp) -> float:
@@ -58,6 +63,33 @@ class InvestorTrackRecord:
         log_scores = np.log1p(scores)
         return dict(investor_score_max=float(log_scores.max()), investor_score_mean=float(log_scores.mean()),
                     has_top_investor=float((scores >= top_threshold).any()), number_of_investors=float(len(investors)))
+
+
+class FounderTrackRecord:
+    """Founder experience at time t: did any founder of the company previously work (any title)
+    at another VC-funded company that exited (IPO or acquisition) before t, and was that exit big?
+
+    Who the founders are comes from the 2013 people table; the timing comes from the other
+    company's exit date, so only exits before t count. The number of founders recorded is not
+    used as a feature: better-documented (often more successful) companies list more founders.
+    """
+
+    def __init__(self, founder_links: pd.DataFrame, person_company_links: pd.DataFrame, exit_dates: pd.DataFrame):
+        exited = person_company_links.join(exit_dates, on="company_id").dropna(subset=["any_exit_date"])
+        self.exits_by_person: Dict[str, List[tuple]] = {
+            person: list(zip(group.company_id, group.any_exit_date, group.big_exit_date))
+            for person, group in exited.groupby("person_id")}
+        self.founders_by_company: Dict[str, List[str]] = founder_links.groupby("company_id").person_id.apply(list).to_dict()
+
+    def company_founder_features(self, company_id: str, decision_date: pd.Timestamp) -> Dict[str, float]:
+        prior_exit, prior_big_exit = False, False
+        for person in self.founders_by_company.get(company_id, []):
+            for other_company, exit_date, big_exit_date in self.exits_by_person.get(person, []):
+                if other_company == company_id:
+                    continue
+                prior_exit |= exit_date < decision_date
+                prior_big_exit |= pd.notna(big_exit_date) and big_exit_date < decision_date
+        return dict(founder_prior_exit=float(prior_exit), founder_prior_big_exit=float(prior_big_exit))
 
 
 def compute_history_features(past_rounds: pd.DataFrame, decision_date: pd.Timestamp,
@@ -112,8 +144,8 @@ def outcome_labels(future_events: pd.DataFrame) -> Dict[str, float]:
 
 
 def build_snapshot_samples(setup: EvaluationSetup, companies: pd.DataFrame, events: pd.DataFrame,
-                           track_record: InvestorTrackRecord, options: FeatureOptions,
-                           split: str) -> Tuple[pd.DataFrame, pd.DataFrame]:
+                           track_record: InvestorTrackRecord, founder_record: FounderTrackRecord,
+                           options: FeatureOptions, split: str) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """split='train': yearly snapshots before the decision date, futures censored at the decision date.
     split='test': one snapshot on the decision date, futures observed for the full horizon.
 
@@ -154,6 +186,7 @@ def build_snapshot_samples(setup: EvaluationSetup, companies: pd.DataFrame, even
             row.update(compute_history_features(past_rounds, decision_date, company.founded_at))
             row.update(track_record.company_investor_features(company_id, decision_date,
                                                               options.top_investor_score_threshold))
+            row.update(founder_record.company_founder_features(company_id, decision_date))
             for column in STATIC_COLUMNS:
                 row[column] = company[column]
             row.update(outcome_labels(future))
@@ -186,9 +219,10 @@ class FeaturePreprocessor:
         self.options = options
 
     def fit(self, training_samples: pd.DataFrame) -> "FeaturePreprocessor":
-        numeric = training_samples[HISTORY_FEATURE_COLUMNS].astype(float)
+        self.numeric_columns = numeric_feature_columns(self.options)
+        numeric = training_samples[self.numeric_columns].astype(float)
         self.medians = numeric.median()
-        self.columns_with_missing = [column for column in HISTORY_FEATURE_COLUMNS if numeric[column].isna().any()]
+        self.columns_with_missing = [column for column in self.numeric_columns if numeric[column].isna().any()]
         self.top_industries = (training_samples.category_code.value_counts()
                                .head(self.options.number_of_top_industries).index.tolist())
         raw_matrix = self._raw_matrix(training_samples)
@@ -198,7 +232,7 @@ class FeaturePreprocessor:
         return self
 
     def _raw_matrix(self, samples: pd.DataFrame) -> pd.DataFrame:
-        numeric = samples[HISTORY_FEATURE_COLUMNS].astype(float)
+        numeric = samples[self.numeric_columns].astype(float)
         matrix = numeric.fillna(self.medians)
         for column in self.columns_with_missing:
             matrix[f"{column}_missing"] = numeric[column].isna().astype(float)

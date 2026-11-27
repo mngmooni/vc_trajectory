@@ -1,14 +1,18 @@
-setup,experiment,label,seed,best_epoch,validation_negative_elbo,validation_nll
-main_2010,cvae_no_industry_state,main CVAE,0,8,3.5437958203829254,3.5232776817908653
-main_2010,ar_no_latent_no_industry_state,no latent z (autoregressive),0,7,3.513958353629479,3.5139583411583533
-main_2010,cvae_complete_windows_only_no_industry_state,complete windows only (no censoring),0,9,3.633813393666194,3.5879597825270433
-main_2010,cvae_single_component_no_industry_state,single mixture component,0,10,3.589212431174058,3.5501768376277045
-main_2010,cvae,with industry/state,0,8,3.568845257759094,3.550801931527945
-main_2010,cvae_no_industry_state,main CVAE,1,11,3.65921789822291,3.623181303280767
-main_2010,cvae_no_industry_state,main CVAE,2,8,3.888140577064531,3.861327624338763
-main_2010,ar_no_latent_no_industry_state,no latent z (autoregressive),1,9,3.604651584691574,3.604651591140299
-main_2010,ar_no_latent_no_industry_state,no latent z (autoregressive),2,6,3.8477278914938746,3.8477278900715417
-main_2010,cvae_complete_windows_only_no_industry_state,complete windows only (no censoring),1,10,3.7798448113790806,3.7374248710997873
-main_2010,cvae_complete_windows_only_no_industry_state,complete windows only (no censoring),2,9,3.930493374710026,3.897139922617799
-backtest_2007,cvae_no_industry_state,main CVAE,0,15,2.528207540512085,2.488658333596913
-backtest_2007,ar_no_latent_no_industry_state,no latent z (autoregressive),0,20,2.5116968154907227,2.511696757575278
+setup,experiment,label,seed,best_epoch,validation_negative_elbo,validation_nll,validation_kl
+main_2010,cvae,main CVAE,0,20,3.7825364347604604,3.57047365628756,1.0273831532551692
+main_2010,ar_no_latent,no latent z (autoregressive),0,9,3.502667370576125,3.5026673771784855,0.0
+main_2010,cvae_standard_prior,"N(0, I) prior instead of p(z | condition)",0,8,3.8589187757785504,3.5637466195913463,0.912591051688561
+main_2010,cvae_no_decoder_dropout,no decoder input dropout,0,10,3.904170185969426,3.5660682795597958,0.9276542052855858
+main_2010,cvae_low_free_bits,free bits 0.05 instead of 0.25,0,12,3.5159278913644645,3.4860794302133415,0.22528735247942117
+main_2010,cvae_no_founder_history,without founder history,0,17,3.7792489018807043,3.570461214505709,1.005950458233173
+main_2010,cvae_complete_windows_only,complete windows only (no censoring),0,10,3.974891339081984,3.6234884408804087,0.8006506608082697
+main_2010,cvae,main CVAE,1,14,3.8868235480472144,3.6862269405972277,0.9420254237869239
+main_2010,cvae,main CVAE,2,12,4.208506460246713,3.897812401688339,0.9576933555066096
+main_2010,ar_no_latent,no latent z (autoregressive),1,8,3.6254732699077317,3.6254732818839353,0.0
+main_2010,ar_no_latent,no latent z (autoregressive),2,14,3.8558063726652745,3.855806377732336,0.0
+main_2010,cvae_complete_windows_only,complete windows only (no censoring),1,15,4.22567485325856,3.80697405430412,0.9216912323393077
+main_2010,cvae_complete_windows_only,complete windows only (no censoring),2,11,4.330513340248091,3.9386008175160794,0.836226340508301
+main_2010,cvae_low_free_bits,free bits 0.05 instead of 0.25,1,14,3.636464847110707,3.60496579955866,0.21668429232822872
+main_2010,cvae_low_free_bits,free bits 0.05 instead of 0.25,2,12,3.821322807885212,3.810092820772744,0.20919226342221856
+backtest_2007,cvae,main CVAE,0,13,2.7966291904449463,2.595058178612095,0.5651509761810303
+backtest_2007,ar_no_latent,no latent z (autoregressive),0,14,2.562575101852417,2.5625751201923075,0.0

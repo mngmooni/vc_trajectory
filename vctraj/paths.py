@@ -23,7 +23,8 @@ RAW_ZIP_PATH = _path_from_env("VCTRAJ_RAW_ZIP_PATH", "/content/data/crunchbase.z
 RAW_DATA_DIR = _path_from_env("VCTRAJ_RAW_DATA_DIR", "/content/data/crunchbase")
 
 # Everything we produce lives on Google Drive
-PROJECT_OUTPUT_DIR = _path_from_env("VCTRAJ_PROJECT_OUTPUT_DIR", "/content/drive/MyDrive/vc_trajectory")
+# Separate folder from the earlier run (MyDrive/vc_trajectory), whose results stay untouched
+PROJECT_OUTPUT_DIR = _path_from_env("VCTRAJ_PROJECT_OUTPUT_DIR", "/content/drive/MyDrive/vc_trajectory_v2")
 PROCESSED_DIR = PROJECT_OUTPUT_DIR / "artifacts" / "processed"
 SCORES_DIR = PROJECT_OUTPUT_DIR / "artifacts" / "scores"
 RESULTS_DIR = PROJECT_OUTPUT_DIR / "artifacts" / "results"
@@ -40,7 +41,8 @@ def download_and_extract_raw_data(force_download: bool = False) -> Path:
     """Download crunchbase.zip from the public Drive link and unzip it to RAW_DATA_DIR."""
     import zipfile
 
-    required_files = ["objects.csv", "funding_rounds.csv", "acquisitions.csv", "ipos.csv", "investments.csv"]
+    required_files = ["objects.csv", "funding_rounds.csv", "acquisitions.csv", "ipos.csv", "investments.csv",
+                      "relationships.csv"]
     if not force_download and all((RAW_DATA_DIR / name).exists() for name in required_files):
         print(f"Raw data already extracted at {RAW_DATA_DIR}")
         return RAW_DATA_DIR

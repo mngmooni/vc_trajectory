@@ -1,7 +1,7 @@
 {
- "hazard_competing_risks": {
-  "C": 0.1,
-  "validation_auprc": 0.16197337602814915,
+ "hazard_competing_risks_no_industry_state": {
+  "C": 1.0,
+  "validation_auprc": 0.3277302104151613,
   "person_period_rows": 94187,
   "outcome_counts": {
    "0": 92978,
@@ -10,9 +10,20 @@
    "3": 218
   }
  },
- "hazard_competing_risks_no_industry_state": {
+ "hazard_competing_risks_no_industry_state_no_founder_history": {
   "C": 0.1,
   "validation_auprc": 0.17468295290750216,
+  "person_period_rows": 94187,
+  "outcome_counts": {
+   "0": 92978,
+   "1": 256,
+   "2": 735,
+   "3": 218
+  }
+ },
+ "hazard_competing_risks": {
+  "C": 1.0,
+  "validation_auprc": 0.2716030598357735,
   "person_period_rows": 94187,
   "outcome_counts": {
    "0": 92978,
