@@ -1,0 +1,6 @@
+method,label,auroc,auprc,auprc 95% CI,big@100,big@200,big@200 95% CI,any@200,big@200 upper bound
+ar_no_latent_no_industry_state,no latent z (autoregressive),0.8158517033633372,0.12569677899133863,"[0.0937, 0.175]",23.0,30.0,"[21, 42]",64.0,58.0
+cvae,with industry/state,0.7836035414510751,0.08764341970805252,"[0.066, 0.122]",14.0,23.0,"[15, 33]",52.0,47.0
+cvae_complete_windows_only_no_industry_state,complete windows only (no censoring),0.7978136030424718,0.107150035594643,"[0.0778, 0.148]",14.0,25.0,"[16, 35]",67.0,60.0
+cvae_no_industry_state,main CVAE,0.8158733981138584,0.11891363794978049,"[0.0899, 0.167]",20.0,30.0,"[20, 40]",68.0,62.0
+cvae_single_component_no_industry_state,single mixture component,0.7999288412182903,0.1241598940039077,"[0.0878, 0.176]",18.0,29.0,"[20, 39]",63.0,56.0

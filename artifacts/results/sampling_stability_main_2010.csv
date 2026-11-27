@@ -1,0 +1,4 @@
+paths_per_company,seed,top200_overlap_with_reference
+200,1,0.9
+500,2,0.93
+1000,3,0.94

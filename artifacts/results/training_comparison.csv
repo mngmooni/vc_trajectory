@@ -1,0 +1,14 @@
+setup,experiment,label,seed,best_epoch,validation_negative_elbo,validation_nll
+main_2010,cvae_no_industry_state,main CVAE,0,8,3.5437958203829254,3.5232776817908653
+main_2010,ar_no_latent_no_industry_state,no latent z (autoregressive),0,7,3.513958353629479,3.5139583411583533
+main_2010,cvae_complete_windows_only_no_industry_state,complete windows only (no censoring),0,9,3.633813393666194,3.5879597825270433
+main_2010,cvae_single_component_no_industry_state,single mixture component,0,10,3.589212431174058,3.5501768376277045
+main_2010,cvae,with industry/state,0,8,3.568845257759094,3.550801931527945
+main_2010,cvae_no_industry_state,main CVAE,1,11,3.65921789822291,3.623181303280767
+main_2010,cvae_no_industry_state,main CVAE,2,8,3.888140577064531,3.861327624338763
+main_2010,ar_no_latent_no_industry_state,no latent z (autoregressive),1,9,3.604651584691574,3.604651591140299
+main_2010,ar_no_latent_no_industry_state,no latent z (autoregressive),2,6,3.8477278914938746,3.8477278900715417
+main_2010,cvae_complete_windows_only_no_industry_state,complete windows only (no censoring),1,10,3.7798448113790806,3.7374248710997873
+main_2010,cvae_complete_windows_only_no_industry_state,complete windows only (no censoring),2,9,3.930493374710026,3.897139922617799
+backtest_2007,cvae_no_industry_state,main CVAE,0,15,2.528207540512085,2.488658333596913
+backtest_2007,ar_no_latent_no_industry_state,no latent z (autoregressive),0,20,2.5116968154907227,2.511696757575278
