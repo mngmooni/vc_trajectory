@@ -141,3 +141,60 @@ def plot_portfolio_illustration(illustration: dict, portfolio_size: int = 20,
     axis.legend(fontsize=7)
     axis.spines[["top", "right"]].set_visible(False)
     return _save(figure, file_name)
+
+
+def plot_example_paths(example_paths, company_name: str, horizon_months: float = 36.0,
+                       file_name: str = "example_paths.png", transparent: bool = False, actual_events=None):
+    """One row per generated path: funding rounds are circles (area ~ amount), IPO star, ACQ diamond, CLOSE cross."""
+    stage_colors = {"SEED": "#9db4d6", "A": "#6f93c4", "B": "#41699f", "C": "#2c4f82", "DPLUS": "#1f3864",
+                    "VENT": "#7f7f7f", "OTHER": "#b0b0b0"}
+    terminal_style = {"IPO": ("*", "#d4a017", 330), "ACQ": ("D", "#2e8b57", 110), "CLOSE": ("X", "#c0392b", 130)}
+    figure, axis = plt.subplots(figsize=(8.2, 0.42 * len(example_paths) + 1.9))
+    generated_count = len(example_paths)
+    big_exit_paths = [any(event.get("big_exit") for event in events) for events in example_paths]
+    if actual_events is not None:      # the real trajectory goes in as the first row
+        example_paths = [actual_events] + list(example_paths)
+        big_exit_paths = [any(event.get("big_exit") for event in actual_events)] + big_exit_paths
+    for row, events in enumerate(example_paths):
+        if big_exit_paths[row]:
+            axis.axhspan(row - 0.45, row + 0.45, color="#fff4d6", zorder=0)
+        axis.hlines(row, 0, horizon_months, color="#d9dde5", linewidth=1.2, zorder=1)
+        if events and events[-1]["token"] in terminal_style:
+            axis.hlines(row, 0, events[-1]["month"], color="#8a94a6", linewidth=1.8, zorder=2)
+        for event in events:
+            if event["token"] in terminal_style:
+                marker, color, size = terminal_style[event["token"]]
+                axis.scatter(event["month"], row, marker=marker, s=size, color=color, zorder=3, edgecolor="white", linewidth=0.6)
+            else:
+                size = 30 if event["log_amount"] is None else 18 * max(event["log_amount"] - 4.5, 0.4) ** 2
+                axis.scatter(event["month"], row, s=size, color=stage_colors.get(event["token"], "#888888"),
+                             zorder=3, edgecolor="white", linewidth=0.6)
+    from matplotlib.lines import Line2D
+    legend_items = [Line2D([], [], marker="o", linestyle="", color=stage_colors[token], markersize=7,
+                           label=token.replace("DPLUS", "D+")) for token in ("SEED", "A", "B", "C", "DPLUS", "VENT", "OTHER")]
+    legend_items += [Line2D([], [], marker=marker, linestyle="", color=color, markersize=9 if marker != "*" else 12, label=name)
+                     for name, (marker, color, _) in terminal_style.items()]
+    from matplotlib.patches import Patch
+    legend_items.append(Patch(facecolor="#fff4d6", edgecolor="#e6d7a8", label="big exit (IPO or acquisition >= $100M)"))
+    axis.legend(handles=legend_items, ncol=6, loc="upper center", bbox_to_anchor=(0.5, -0.16),
+                frameon=False, fontsize=8, handletextpad=0.2, columnspacing=0.9)
+    axis.set_yticks(range(len(example_paths)))
+    row_labels = [f"path {index + 1}" for index in range(generated_count)]
+    if actual_events is not None:
+        row_labels = ["actual"] + row_labels
+    axis.set_yticklabels(row_labels, fontsize=8)
+    if actual_events is not None:
+        axis.get_yticklabels()[0].set_fontweight("bold")
+        axis.hlines(0.5, -0.5, horizon_months + 1, color="#555555", linewidth=0.8, linestyle=(0, (4, 3)), zorder=1)
+    axis.set_xlim(-0.5, horizon_months + 1)
+    axis.set_ylim(len(example_paths) - 0.4, -0.8)
+    axis.set_xlabel("months after 2010-01-01")
+    generated_big = sum(big_exit_paths[1:] if actual_events is not None else big_exit_paths)
+    axis.set_title(f"{company_name}: {generated_count} generated paths, {generated_big} end in a big exit "
+                   f"(shaded). Circle area ~ round size", fontsize=10)
+    axis.spines[["top", "right"]].set_visible(False)
+    figure.tight_layout()
+    figures_dir = Path(paths.FIGURES_DIR)
+    figures_dir.mkdir(parents=True, exist_ok=True)
+    figure.savefig(figures_dir / file_name, dpi=200, bbox_inches="tight", transparent=transparent)
+    return figure

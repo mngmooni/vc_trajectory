@@ -44,7 +44,8 @@ def _rollout(model: TrajectoryCVAE, condition_hidden, hidden, current_input, ela
     record = dict(events_in_horizon=torch.zeros(number_of_paths, dtype=torch.long, device=device),
                   first_gap_months=torch.full((number_of_paths,), float("nan"), device=device),
                   terminal_index=torch.full((number_of_paths,), -1, dtype=torch.long, device=device),
-                  round_log_amounts=[])
+                  round_log_amounts=[],
+                  event_elapsed_months=[], event_type_indices=[], event_is_big_exit=[])   # per step, for drawing example paths
 
     for step in range(max_steps):
         output, hidden = model.decoder_run(current_input.unsqueeze(1), condition_hidden, hidden)
@@ -84,6 +85,10 @@ def _rollout(model: TrajectoryCVAE, condition_hidden, hidden, current_input, ela
             funding_amount = torch.where(within & ~is_terminal, amount_normalizer.destandardize(sampled_amount),
                                          torch.full_like(sampled_amount, float("nan")))
             record["round_log_amounts"].append(funding_amount)
+            record["event_elapsed_months"].append(torch.where(within, new_elapsed, torch.full_like(new_elapsed, float("nan"))))
+            record["event_type_indices"].append(torch.where(within, sampled_type, torch.full_like(sampled_type, -1)))
+            sampled_big_exit = (sampled_type == IPO_INDEX) | (is_acquisition & (sampled_disclosed > 0) & (sampled_amount > big_threshold))
+            record["event_is_big_exit"].append(within & sampled_big_exit)
 
         alive = within & ~is_terminal
         elapsed_months = new_elapsed
@@ -201,3 +206,35 @@ def unconditional_scenario(model: TrajectoryCVAE, condition_vector: np.ndarray, 
                            horizon_months: float, number_of_draws: int = 20000, seed: int = 0, device=None):
     return scenario_no_event_before(model, condition_vector, 0.0, amount_normalizer, horizon_months,
                                     number_of_draws, seed, device)
+
+
+@torch.no_grad()
+def sample_example_paths(model: TrajectoryCVAE, condition_vector: np.ndarray, amount_normalizer: AmountNormalizer,
+                         horizon_months: float, number_of_paths: int = 10, seed: int = 0, device=None) -> List[List[Dict]]:
+    """Draws full example paths for one company, for plotting. Each path is a list of events
+    dict(month=..., token=..., log_amount=... or None), ending at a terminal event or the horizon.
+    log_amount is only available for funding rounds. big_exit marks an IPO or a disclosed acquisition of
+    at least $100M (the lower-bound label used for the main results)."""
+    device = device or next(model.parameters()).device
+    torch.manual_seed(seed)
+    condition = torch.tensor(np.asarray(condition_vector, dtype=np.float32).reshape(1, -1), device=device)
+    repeated = condition.repeat(number_of_paths, 1)
+    condition_hidden, hidden, start_input = _initial_state(model, repeated)
+    _, record = _rollout(model, condition_hidden, hidden, start_input, torch.zeros(number_of_paths, device=device),
+                         horizon_months, model.config.max_events, amount_normalizer, record_paths=True)
+    months = torch.stack(record["event_elapsed_months"], dim=1).cpu().numpy()
+    types = torch.stack(record["event_type_indices"], dim=1).cpu().numpy()
+    amounts = torch.stack(record["round_log_amounts"], dim=1).cpu().numpy()
+    big_exit_flags = torch.stack(record["event_is_big_exit"], dim=1).cpu().numpy()
+    example_paths = []
+    for path_index in range(number_of_paths):
+        events = []
+        for step in range(months.shape[1]):
+            if types[path_index, step] < 0:
+                break
+            amount = amounts[path_index, step]
+            events.append(dict(month=float(months[path_index, step]), token=INDEX_TO_TOKEN[int(types[path_index, step])],
+                               log_amount=None if np.isnan(amount) else float(amount),
+                               big_exit=bool(big_exit_flags[path_index, step])))
+        example_paths.append(events)
+    return example_paths
